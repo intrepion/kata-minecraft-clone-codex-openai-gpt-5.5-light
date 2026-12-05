@@ -9,7 +9,8 @@
     "build:file": "npm run build && node scripts/build-file.mjs",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "check": "npm run test && npm run build:file && npm run test:browser"
+    "check": "npm run test && npm run build:file && npm run test:browser",
+    "coverage:report": "vitest run --config .github/coverage/vitest.config.mjs --coverage.enabled=true --coverage.provider=istanbul --coverage.include='src/**/*.ts' --coverage.exclude='src/**/*.test.ts' --coverage.exclude=src/vite-env.d.ts --coverage.reporter=text --coverage.reporter=text-summary"
   },
   "dependencies": {
     "three": "^0.187.0"
@@ -18,7 +19,9 @@
     "@playwright/test": "^1.56.1",
     "@types/node": "^24.19.2",
     "@types/three": "^0.187.0",
+    "@vitest/coverage-istanbul": "5.1.0",
     "esbuild": "^0.28.2",
+    "jsdom": "29.1.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.1.0"
