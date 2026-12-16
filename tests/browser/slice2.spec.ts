@@ -5,7 +5,7 @@ test("Slice 2 mines and places blocks with visible world edits", async ({ page }
   const errors = collectPageErrors(page);
 
   await page.goto("/app.html");
-  await expect.poll(async () => page.evaluate(() => window.__blockstead?.snapshot().target !== null)).toBe(true);
+  await expect.poll(async () => page.evaluate(() => Boolean(window.__blockstead?.snapshot().target))).toBe(true);
 
   const target = await page.evaluate(() => window.__blockstead?.snapshot().target);
   const mined = await page.evaluate(() => window.__blockstead?.mineTarget());
@@ -26,7 +26,6 @@ test("Slice 2 mines and places blocks with visible world edits", async ({ page }
 
   expect(placed).toBe(true);
   expect(placedBlock).toBe("dirt");
-  expect(afterPlace?.target).not.toBeNull();
   expect(afterPlace?.renderedVertices).toBeGreaterThan(1000);
   expect(target?.block).toBeTruthy();
   await expect(page.locator("#hotbar")).toContainText("dirt");

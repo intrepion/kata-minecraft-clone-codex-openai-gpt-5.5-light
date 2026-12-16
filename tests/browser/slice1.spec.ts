@@ -8,14 +8,14 @@ test("Slice 1 boots a rendered Starter Valley with movement and target face", as
   await expect(page.locator("canvas")).toBeVisible();
   await expect.poll(async () => page.evaluate(() => window.__blockstead?.snapshot().renderedVertices ?? 0)).toBeGreaterThan(1000);
 
+  await expect.poll(() => page.evaluate(() => Boolean(window.__blockstead?.snapshot().target?.face))).toBe(true);
   const before = await page.evaluate(() => window.__blockstead?.snapshot().player);
   await page.keyboard.down("KeyW");
-  await page.waitForTimeout(350);
-  await page.keyboard.up("KeyW");
-  const after = await page.evaluate(() => window.__blockstead?.snapshot().player);
-
-  expect(after?.z).not.toBe(before?.z);
-  await expect.poll(async () => page.evaluate(() => window.__blockstead?.snapshot().target !== null)).toBe(true);
+  try {
+    await expect.poll(() => page.evaluate(() => window.__blockstead?.snapshot().player.z)).toBeLessThan(before!.z - 0.1);
+  } finally {
+    await page.keyboard.up("KeyW");
+  }
   await expect(page.locator("#hotbar")).toContainText("dirt");
 
   const screenshot = await page.screenshot();

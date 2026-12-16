@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeStarterWorld, setBlock } from "./world";
-import { applyShadowPressure, hasShelterProtection, hasTorchProtection, isNight } from "./survival";
+import { advanceDayCycle, DAY_LENGTH_SECONDS, makeSurvivalState, applyShadowPressure, hasShelterProtection, hasTorchProtection, isNight } from "./survival";
 
 describe("Shadow Pressure", () => {
   it("drains health at night while exposed", () => {
@@ -26,4 +26,17 @@ describe("Shadow Pressure", () => {
     expect(hasShelterProtection(sheltered, position)).toBe(true);
     expect(applyShadowPressure(sheltered, position, 20, 0.7, 2)).toBe(20);
   });
+});
+
+it("signals dusk and dawn once each and wraps from midnight without changing night state", () => {
+  const state = makeSurvivalState();
+  state.timeOfDay = 0.57;
+  advanceDayCycle(state, DAY_LENGTH_SECONDS * 0.02);
+  expect(state.lastCue).toBe("night");
+  state.timeOfDay = 0.99;
+  advanceDayCycle(state, DAY_LENGTH_SECONDS * 0.02);
+  expect(state.timeOfDay).toBeCloseTo(0.01);
+  expect(state.lastCue).toBe("night");
+  advanceDayCycle(state, DAY_LENGTH_SECONDS * 0.08);
+  expect(state.lastCue).toBe("day");
 });

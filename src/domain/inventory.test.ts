@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItem, blockForItem, canCraft, consumeSelected, craft, dropForBlock, makeInventory } from "./inventory";
+import { addItem, blockForItem, canCraft, consumeSelected, craft, dropForBlock, makeInventory, type ItemId, type RecipeId } from "./inventory";
 
 describe("Drop Rules and Hotbar", () => {
   it("uses simple but non-universal Drop Rules", () => {
@@ -34,4 +34,23 @@ describe("Drop Rules and Hotbar", () => {
     expect(craft(inventory, "woodPickaxe", true)).toBe(true);
     expect(inventory.counts.woodPickaxe).toBe(1);
   });
+});
+
+it("preserves placeable wood and utility blocks while tools and materials cannot be placed", () => {
+  for (const type of ["log", "plank", "craftingTable", "torch"] as const) {
+    expect(dropForBlock(type)).toBe(type);
+    expect(blockForItem(type)).toBe(type);
+  }
+  for (const type of ["stick", "coal", "woodPickaxe"] as const) expect(blockForItem(type)).toBeNull();
+});
+
+it("crafts with a full hotbar without overwriting any occupied slot", () => {
+  const inventory = makeInventory();
+  const available: ItemId[] = ["dirt", "log", "plank", "woodPickaxe", "torch"];
+  for (const item of available) addItem(inventory, item, 5);
+  expect(canCraft(inventory, "sticks")).toBe(true);
+  expect(craft(inventory, "sticks")).toBe(true);
+  expect(inventory.counts.stick).toBe(4);
+  expect(inventory.hotbar).toEqual(available);
+  expect(() => canCraft(inventory, "unknown" as RecipeId)).toThrow("Unknown recipe unknown");
 });
