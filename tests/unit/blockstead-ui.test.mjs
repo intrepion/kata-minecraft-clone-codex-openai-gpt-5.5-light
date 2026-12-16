@@ -2,6 +2,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, expect, test, vi } from "vitest";
 import { makeInventory } from "../../src/domain/inventory";
 import { makeSurvivalState } from "../../src/domain/survival";
+import { MeshStandardMaterial } from "three";
 import { SAVE_KEY } from "../../src/domain/persistence";
 
 const gpu = vi.hoisted(() => ({ draw: vi.fn(), resize: vi.fn() }));
@@ -40,7 +41,7 @@ function savedScene({
   };
 }
 
-async function open({ saved, noApp = false } = {}) {
+async function open({ saved, noApp = false, omit = [] } = {}) {
   vi.resetModules();
   gpu.draw.mockClear();
   gpu.resize.mockClear();
@@ -49,6 +50,16 @@ async function open({ saved, noApp = false } = {}) {
   });
   const { window } = dom;
   const { document, localStorage } = window;
+  if (omit.length) {
+    const root = document.getElementById("app");
+    const html = Object.getOwnPropertyDescriptor(window.Element.prototype, "innerHTML");
+    Object.defineProperty(root, "innerHTML", {
+      set(markup) {
+        html.set.call(this, markup);
+        for (const selector of omit) this.querySelector(selector)?.remove();
+      },
+    });
+  }
   if (saved) localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
   window.HTMLCanvasElement.prototype.requestPointerLock = vi.fn(async () => {
     throw new window.DOMException("Pointer lock denied", "NotAllowedError");
@@ -307,4 +318,41 @@ test("night pressure, respawn, and a distant torch use the live display and pers
 test("missing app markup fails clearly instead of booting the renderer", async () => {
   await open({ noApp: true });
   expect(gpu.draw).not.toHaveBeenCalled();
+});
+
+test("a stripped-down host can omit its HUD and still render, move and save", async () => {
+  const game = await open({
+    omit: ["#health", "#target", "#mining", "#time", "#protection", "#save-state", "#hotbar", "#recipes"],
+  });
+  const before = game.world.snapshot().player.z;
+  game.key("KeyW");
+  game.tick(2);
+  game.key("KeyW", false);
+  expect(game.world.snapshot().player.z).toBeLessThan(before);
+  expect(game.$("canvas")).toBeTruthy();
+  expect(gpu.draw).toHaveBeenCalled();
+  game.world.tickSurvival(1);
+  expect(game.world.snapshot().survival.respawns).toBe(0);
+  game.world.save();
+  expect(game.saved().player.position.z).toBeLessThan(before);
+});
+
+test("a missing game container fails before allocating a renderer", async () => {
+  await expect(open({ omit: [".game"] })).rejects.toThrow("Missing game host");
+  expect(gpu.draw).not.toHaveBeenCalled();
+});
+
+test("rebuilding a multi-material chunk releases every old material and its geometry", async () => {
+  const game = await open();
+  game.tick();
+  const [scene] = gpu.draw.mock.calls.at(-1);
+  const old = scene.children.find((object) => object.isMesh);
+  expect(old).toBeDefined();
+  const extra = new MeshStandardMaterial();
+  const original = old.material;
+  old.material = [original, extra];
+  const release = [old.geometry, original, extra].map((object) => vi.spyOn(object, "dispose"));
+  expect(game.world.placeAt({ x: -31, y: 20, z: -31 })).toBe(true);
+  for (const disposed of release) expect(disposed).toHaveBeenCalledTimes(1);
+  expect(scene.children).not.toContain(old);
 });
